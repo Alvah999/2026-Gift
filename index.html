@@ -22,6 +22,7 @@ const AMOUNTS = [
   {names: ['Munkhtushig', 'Мөнхтүшиг'], amount: '150,000₮'},
   {names: ['Erkhembayar', 'Эрхэмбаяр'], amount: '50,000₮'}
 ];
+const MAIL_TO = 'aaminkhuslen@gmail.com';   // account numbers are emailed here, by the guest
 const TRIES = 20;        // hovers and clicks, added together, before the envelope is caught
 </script>
 <style>
@@ -68,7 +69,7 @@ h1{margin:0;font-weight:800;font-size:clamp(30px,5.4vw,54px);line-height:1.08;le
 .card label{display:block;font-weight:800;font-size:28px;line-height:1.1}
 .card input{width:100%;height:54px;margin:18px 0 12px;padding:0 18px;border:2px solid var(--pine);border-radius:27px;background:#fff;color:var(--ink);font:500 18px Rubik,system-ui,sans-serif;text-align:center}
 .card button{width:100%;height:54px;border:0;border-radius:27px;background:var(--sun);color:var(--ink);font:800 18px Rubik,system-ui,sans-serif;cursor:pointer}
-.card p{margin:12px 0 0;font-size:15px}
+.card p{margin:12px 0 0;font-size:15px;overflow-wrap:anywhere}
 #bankName{margin:0;font-size:18px;overflow-wrap:anywhere}
 #bankAmount{display:block;margin:4px 0 16px;font-weight:800;font-size:clamp(42px,13vw,56px);line-height:1.1;color:var(--pine)}
 #bank label{font-size:18px}#bank input{margin-top:10px}
@@ -111,7 +112,8 @@ h1{margin:0;font-weight:800;font-size:clamp(30px,5.4vw,54px);line-height:1.08;le
   <strong id="bankAmount"></strong>
   <label id="bankLabel" for="account">What's your account number?</label>
   <input id="account" required maxlength="34" pattern="[A-Za-z0-9 ]{6,34}" title="Letters and digits only" autocomplete="off" placeholder="Account number">
-  <button>Copy to send</button>
+  <button>Send by email</button>
+  <button type="button" class="plain" id="copy">Copy instead</button>
   <p id="bankNote" aria-live="polite"></p>
   <button type="button" class="plain" id="later">Close</button>
 </form></dialog>
@@ -220,13 +222,16 @@ function meet(name){                                 // the name decides what th
   won=AMOUNTS.find(a=>a.names.some(n=>isName(name,n)))?.amount||'';
   if(won)GIFT.amount=won;
   GIFT.to=name.trim();START[0]=`${GIFT.to}, this is for you!`;printAmount();fitWords();reset()}
-// After the envelope opens: the account number is only copied for them to send. It is never sent or stored by this page.
+// After the envelope opens: the guest emails or copies the account number. This page never stores it.
 let bankTimer=0;
 function askAccount(){clearTimeout(bankTimer);if(state!=='open'||!won||$('bank').open)return;$('bankName').textContent=`${GIFT.to}, your gift is`;$('bankAmount').textContent=won;$('account').value='';
-  $('bankNote').textContent='Account number only. Never share a PIN, password or card details. This page does not send or save it.';$('bank').showModal()}
+  $('bankNote').textContent='Account number only. Never share a PIN, password or card details. This page does not save it: your email app opens and you press Send.';$('bank').showModal()}
 $('later').onclick=()=>$('bank').close();
-$('bankForm').onsubmit=async e=>{e.preventDefault();const text=`${GIFT.to}, ${won}, account number: ${$('account').value.trim()}`;
-  try{await navigator.clipboard.writeText(text);$('bankNote').textContent='Copied! Now paste it in a message to the person who sent you this gift.'}
+const accountText=()=>`${GIFT.to}, ${won}, account number: ${$('account').value.trim()}`;
+const mailLink=()=>`mailto:${MAIL_TO}?subject=${encodeURIComponent('Gift account number: '+GIFT.to)}&body=${encodeURIComponent(accountText())}`;
+$('bankForm').onsubmit=e=>{e.preventDefault();location.href=mailLink();$('bankNote').textContent=`Now press Send in your email app. Nothing opened? Press "Copy instead" and send it to ${MAIL_TO}.`};
+$('copy').onclick=async()=>{if(!$('bankForm').reportValidity())return;const text=accountText();
+  try{await navigator.clipboard.writeText(text);$('bankNote').textContent=`Copied! Now paste it in a message to ${MAIL_TO}, or to the person who sent you this gift.`}
   catch{$('bankNote').textContent=`Could not copy. Please send this yourself: ${text}`}};
 $('ask').oncancel=e=>e.preventDefault();
 $('askForm').onsubmit=e=>{e.preventDefault();const name=$('who').value;if(!name.trim()){$('who').value='';$('who').reportValidity();return}$('ask').close();meet(name)};

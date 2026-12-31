@@ -6,4 +6,4 @@ A blocky Santa holds a red envelope that runs away when you hover over it or cli
 
 The scene is 3D (three.js, loaded from the internet). If it cannot load, a flat version is shown instead.
 
-Open `index.html` in a browser to play. It asks for a name first, and the name decides the amount: edit `AMOUNTS` at the top of that file. `GIFT` holds the message and the amount for any other name. `TRIES`, just below, sets how long the chase lasts. Named guests are then asked for a bank account number: the page only copies it for them to send, and never sends or stores it. The page itself sends no money.
+Open `index.html` in a browser to play. It asks for a name first, and the name decides the amount: edit `AMOUNTS` at the top of that file. `GIFT` holds the message and the amount for any other name. `TRIES`, just below, sets how long the chase lasts. Named guests are then asked for a bank account number: the page opens a ready-made email to `MAIL_TO` for them to send, or copies the text, and never stores it. The page itself sends no money.
