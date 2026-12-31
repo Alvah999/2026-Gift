@@ -2,7 +2,7 @@
 
 Play it: https://alvah999.github.io/2026-Gift/
 
-A blocky Santa holds a red envelope that runs away when you hover over it or click it. Hovers and clicks add up, and after 100 it is caught and goes back to Santa. Press it once more to open it.
+A blocky Santa holds a red envelope that runs away when you hover over it or click it. Hovers and clicks add up, and after 20 it is caught and goes back to Santa. Press it once more to open it.
 
 The scene is 3D (three.js, loaded from the internet). If it cannot load, a flat version is shown instead.
 

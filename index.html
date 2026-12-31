@@ -15,14 +15,14 @@ const GIFT = {
   amount: '2027',         // printed on the cash, for example '50,000₮'
   message: 'May your envelopes be thick and your luck well behaved in 2027. Live well and be blessed!'
 };
-// Who gets how much. Spelling variants go in the same list; capitals do not matter.
+// Who gets how much. Spelling variants go in the same list; capitals and one small typo do not matter.
 // Any other name gets GIFT.amount above.
 const AMOUNTS = [
   {names: ['Oyunkhuslen', 'Оюунхүслэн'], amount: '150,000₮'},
   {names: ['Munkhtushig', 'Мөнхтүшиг'], amount: '150,000₮'},
   {names: ['Erkhembayar', 'Эрхэмбаяр'], amount: '50,000₮'}
 ];
-const TRIES = 100;       // hovers and clicks, added together, before the envelope is caught
+const TRIES = 20;        // hovers and clicks, added together, before the envelope is caught
 </script>
 <style>
 :root{--night:#175247;--pine:#0f7a4f;--snow:#eef8fb;--ink:#1f1b33;--red:#dc3b22;--red-dark:#b32a16;--sun:#ffc93c;--cash:#8fd6a5;--cash-dark:#2c7a53}
@@ -211,9 +211,13 @@ const amount=document.querySelector('.note text');let won='';
 function printAmount(){amount.textContent=GIFT.amount;
   if(GIFT.amount.length>10){amount.setAttribute('textLength',215);amount.setAttribute('lengthAdjust','spacingAndGlyphs')}else amount.removeAttribute('textLength');
   window.fx?.cash?.()}
-const plain=t=>t.normalize('NFC').trim().toLowerCase();
+const plain=t=>t.normalize('NFC').toLowerCase().replace(/[^\p{L}]/gu,'').replace(/kh/g,'h').replace(/ө/g,'о').replace(/ү/g,'у');
+function close(a,b){                                 // same name, allowing one wrong, missing, extra or swapped letter
+  if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;let i=0;while(a[i]===b[i])i++;
+  const x=a.slice(i),y=b.slice(i);return x.slice(1)===y.slice(1)||x.slice(1)===y||x===y.slice(1)||x[0]===y[1]&&x[1]===y[0]&&x.slice(2)===y.slice(2)}
+const isName=(typed,name)=>[typed,...typed.split(/\s+/)].some(t=>close(plain(t),plain(name)));   // a full name with a surname works too
 function meet(name){                                 // the name decides what the cash says
-  won=AMOUNTS.find(a=>a.names.some(n=>plain(n)===plain(name)))?.amount||'';
+  won=AMOUNTS.find(a=>a.names.some(n=>isName(name,n)))?.amount||'';
   if(won)GIFT.amount=won;
   GIFT.to=name.trim();START[0]=`${GIFT.to}, this is for you!`;printAmount();fitWords();reset()}
 // After the envelope opens: the account number is only copied for them to send. It is never sent or stored by this page.
