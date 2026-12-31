@@ -73,7 +73,7 @@ h1{margin:0;font-weight:800;font-size:clamp(30px,5.4vw,54px);line-height:1.08;le
 #bankName{margin:0;font-size:18px;overflow-wrap:anywhere}
 #bankAmount{display:block;margin:4px 0 16px;font-weight:800;font-size:clamp(42px,13vw,56px);line-height:1.1;color:var(--pine)}
 #bank label{font-size:18px}#bank input{margin-top:10px}
-.card button.plain{background:none;height:44px;margin-top:6px}
+.card button.plain{background:none;height:40px;margin-top:4px;font-size:16px}
 .card :focus-visible{outline:4px solid #2b62d9;outline-offset:2px}
 /* Little legs, seen only while it runs */
 #take i{position:absolute;top:100%;width:6px;height:20px;background:var(--ink);border-radius:0 0 4px 4px;transform-origin:top;transform:scaleY(0)}
@@ -113,7 +113,8 @@ h1{margin:0;font-weight:800;font-size:clamp(30px,5.4vw,54px);line-height:1.08;le
   <label id="bankLabel" for="account">What's your account number?</label>
   <input id="account" required maxlength="34" pattern="[A-Za-z0-9 ]{6,34}" title="Letters and digits only" autocomplete="off" placeholder="Account number">
   <button>Send by email</button>
-  <button type="button" class="plain" id="copy">Copy instead</button>
+  <button type="button" class="plain" id="other"></button>
+  <button type="button" class="plain" id="copy">Copy the text</button>
   <p id="bankNote" aria-live="polite"></p>
   <button type="button" class="plain" id="later">Close</button>
 </form></dialog>
@@ -225,11 +226,18 @@ function meet(name){                                 // the name decides what th
 // After the envelope opens: the guest emails or copies the account number. This page never stores it.
 let bankTimer=0;
 function askAccount(){clearTimeout(bankTimer);if(state!=='open'||!won||$('bank').open)return;$('bankName').textContent=`${GIFT.to}, your gift is`;$('bankAmount').textContent=won;$('account').value='';
-  $('bankNote').textContent='Account number only. Never share a PIN, password or card details. This page does not save it: your email app opens and you press Send.';$('bank').showModal()}
+  $('bankNote').textContent='Account number only. Never share a PIN, password or card details. This page does not save it: an email opens and you press Send.';$('bank').showModal()}
 $('later').onclick=()=>$('bank').close();
 const accountText=()=>`${GIFT.to}, ${won}, account number: ${$('account').value.trim()}`;
-const mailLink=()=>`mailto:${MAIL_TO}?subject=${encodeURIComponent('Gift account number: '+GIFT.to)}&body=${encodeURIComponent(accountText())}`;
-$('bankForm').onsubmit=e=>{e.preventDefault();location.href=mailLink();$('bankNote').textContent=`Now press Send in your email app. Nothing opened? Press "Copy instead" and send it to ${MAIL_TO}.`};
+const mailParts=()=>[encodeURIComponent('Gift account number: '+GIFT.to),encodeURIComponent(accountText())];
+const appLink=()=>{const [t,b]=mailParts();return `mailto:${MAIL_TO}?subject=${t}&body=${b}`};
+const gmailLink=()=>{const [t,b]=mailParts();return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(MAIL_TO)}&su=${t}&body=${b}`};
+const phone=matchMedia('(pointer:coarse)').matches;   // phones have a mail app; on computers email links often open nothing, so use Gmail there
+function sendMail(gmail){if(!$('bankForm').reportValidity())return;
+  if(gmail){const w=open(gmailLink(),'_blank');if(w)w.opener=null;else location.href=gmailLink()}else location.href=appLink();
+  $('bankNote').textContent=`Not finished yet: press Send in ${gmail?'Gmail':'your email app'}. Nothing opened? Try the other buttons, or write to ${MAIL_TO}.`}
+$('bankForm').onsubmit=e=>{e.preventDefault();sendMail(!phone)};
+$('other').textContent=phone?'Open Gmail instead':'Use my email app instead';$('other').onclick=()=>sendMail(phone);
 $('copy').onclick=async()=>{if(!$('bankForm').reportValidity())return;const text=accountText();
   try{await navigator.clipboard.writeText(text);$('bankNote').textContent=`Copied! Now paste it in a message to ${MAIL_TO}, or to the person who sent you this gift.`}
   catch{$('bankNote').textContent=`Could not copy. Please send this yourself: ${text}`}};
