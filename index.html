@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>You have a gift</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
+<script>
+// --- Your gift: change the words here ---
+const GIFT = {
+  to: '',                 // a name, or leave empty
+  from: '',               // your name, or leave empty
+  amount: '2027',         // printed on the cash, for example '50,000₮'
+  message: 'May your envelopes be thick and your luck well behaved in 2027. Live well and be blessed!'
+};
+// Who gets how much. Spelling variants go in the same list; capitals do not matter.
+// Any other name gets GIFT.amount above.
+const AMOUNTS = [
+  {names: ['Oyunkhuslen', 'Оюунхүслэн'], amount: '150,000₮'},
+  {names: ['Munkhtushig', 'Мөнхтүшиг'], amount: '150,000₮'},
+  {names: ['Erkhembayar', 'Эрхэмбаяр'], amount: '50,000₮'}
+];
+const TRIES = 100;       // hovers and clicks, added together, before the envelope is caught
+</script>
+<style>
+:root{--night:#175247;--pine:#0f7a4f;--snow:#eef8fb;--ink:#1f1b33;--red:#dc3b22;--red-dark:#b32a16;--sun:#ffc93c;--cash:#8fd6a5;--cash-dark:#2c7a53}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--night);color:var(--ink);font:500 18px/1.4 Rubik,system-ui,sans-serif}
+main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;text-align:center}
+#ground{position:fixed;inset:68% -20% -30%;background:var(--snow);border-radius:50% 50% 0 0/22% 22% 0 0}
+#words{position:relative;z-index:4;width:min(92vw,680px);min-height:max(166px,var(--words,0px));padding:18px 24px;display:flex;flex-direction:column;justify-content:center;pointer-events:none;color:#fff;border-radius:32px;background:linear-gradient(135deg,#ffffff30,#ffffff0d 45%,#ffffff1f);border:1px solid #ffffff4d;box-shadow:0 20px 50px #03171166,inset 0 1px 0 #ffffff73;-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35);text-shadow:0 1px 10px #04201a99}
+h1{margin:0;font-weight:800;font-size:clamp(30px,5.4vw,54px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+#sub{margin:.5em auto 0;max-width:34ch;text-wrap:balance}
+:root{--santa:min(46vh,430px)}
+#santa{position:relative;z-index:2;height:var(--santa);width:calc(var(--santa)*18/39);margin-top:20px;flex-shrink:0;overflow:visible;pointer-events:none}
+#envelope{display:block;width:100%;overflow:visible;pointer-events:none}
+#lights{position:fixed;left:0;top:0;width:100%;height:70px;overflow:visible;pointer-events:none}
+.tree{position:fixed;bottom:15%;height:min(46vh,58vw);pointer-events:none}
+.tree.l{left:max(-70px,calc(24vw - 260px))}.tree.r{right:max(-80px,calc(22vw - 260px));bottom:9%}
+.bulb{animation:twinkle 1.8s infinite alternate ease-in-out}
+@keyframes twinkle{from{opacity:.35}to{opacity:1}}
+.flake{position:fixed;left:0;top:-12px;border-radius:50%;background:#fff;pointer-events:none;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(var(--drift),calc(100vh + 24px))}}
+#envelope *{stroke-linejoin:round;stroke-linecap:round}
+#words{flex-shrink:0}
+.open #words{min-height:166px}
+@media (max-width:480px){#words{min-height:var(--words,150px);padding:14px 16px}h1{font-size:26px}#sub{font-size:16px}#label{font-size:16px;padding:11px 16px}}
+.open h1{font-size:clamp(28px,3.2vw,40px)}
+.open #sub{max-width:52ch}
+/* The red envelope is the button: Santa holds it, and it runs away */
+#take{position:fixed;left:0;top:0;z-index:3;width:calc(var(--santa)*15/39);aspect-ratio:400/260;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);font:800 19px/1 Rubik,system-ui,sans-serif;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:width .4s cubic-bezier(.3,1.4,.5,1)}
+.open~#take{width:calc(var(--santa)*24/39)}
+#take.behind{z-index:1}
+#label{position:absolute;left:50%;top:calc(100% + 12px);transform:translateX(calc(-50% + var(--nudge,0px)));padding:13px 20px;border-radius:24px;white-space:nowrap;background:linear-gradient(180deg,#fff3c8,#ffcf4f 48%,#ffb92e);box-shadow:0 10px 24px #0a2a2455,inset 0 2px 1px #ffffffd9}
+#take.away #label{top:auto;bottom:calc(100% + 10px);background:#fff}
+#take:hover #label{filter:brightness(1.05)}
+#take:focus-visible{outline:4px solid #2b62d9;outline-offset:4px}
+#gl{position:fixed;inset:0;width:100%;height:100%;opacity:0;transition:opacity .7s;pointer-events:none}
+.three #gl{opacity:1}
+.three #scene,.three #lights,.three #ground{display:none}
+.three #envelope,.three #santa{opacity:0}
+@media (max-height:520px){#words{min-height:0;padding:8px 20px}h1{font-size:22px}#sub{margin-top:.2em;font-size:14px}#santa{margin-top:8px}}
+.card{width:min(92vw,420px);padding:28px 24px;border:1px solid #ffffff80;border-radius:32px;background:var(--snow);color:var(--ink);text-align:center;box-shadow:0 20px 50px #03171166}
+.card::backdrop{background:#0317118c}
+.card label{display:block;font-weight:800;font-size:28px;line-height:1.1}
+.card input{width:100%;height:54px;margin:18px 0 12px;padding:0 18px;border:2px solid var(--pine);border-radius:27px;background:#fff;color:var(--ink);font:500 18px Rubik,system-ui,sans-serif;text-align:center}
+.card button{width:100%;height:54px;border:0;border-radius:27px;background:var(--sun);color:var(--ink);font:800 18px Rubik,system-ui,sans-serif;cursor:pointer}
+.card p{margin:12px 0 0;font-size:15px}
+#bankName{margin:0;font-size:18px;overflow-wrap:anywhere}
+#bankAmount{display:block;margin:4px 0 16px;font-weight:800;font-size:clamp(42px,13vw,56px);line-height:1.1;color:var(--pine)}
+#bank label{font-size:18px}#bank input{margin-top:10px}
+.card button.plain{background:none;height:44px;margin-top:6px}
+.card :focus-visible{outline:4px solid #2b62d9;outline-offset:2px}
+/* Little legs, seen only while it runs */
+#take i{position:absolute;top:100%;width:6px;height:20px;background:var(--ink);border-radius:0 0 4px 4px;transform-origin:top;transform:scaleY(0)}
+#take i:first-of-type{left:34%}#take i:last-of-type{right:34%}
+#take.run i{animation:leg .16s infinite alternate linear}
+#take.run i:last-of-type{animation-direction:alternate-reverse}
+@keyframes leg{from{transform:rotate(38deg)}to{transform:rotate(-38deg)}}
+#flap{transform-origin:200px 6px;transition:transform .2s ease-in}
+#flapUp{transform-origin:200px 6px;transform:scaleY(0);transition:transform .25s ease-out .2s}
+.open~#take #flap{transform:scaleY(0)}
+.open~#take #flapUp{transform:scaleY(-1)}
+.note{transform:translateY(40px);transition:transform .6s cubic-bezier(.3,1.5,.5,1) .35s;transform-origin:200px 240px}
+.open~#take .note{transform:translateY(-112px) rotate(var(--r))}
+.note text{font:800 30px Rubik,system-ui,sans-serif;fill:var(--cash-dark);text-anchor:middle}
+#happy{display:none}.open~#take #happy{display:block}.open~#take #smirk{display:none}
+.bill{position:fixed;left:0;top:0;z-index:5;width:46px;height:24px;border:3px solid var(--cash-dark);border-radius:4px;background:radial-gradient(circle,var(--cash-dark) 5px,var(--cash) 5.5px);pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<svg id="lights" aria-hidden="true"></svg>
+<div id="ground"></div>
+<div id="scene" aria-hidden="true"></div>
+<main id="stage">
+  <div id="words" aria-live="polite"><h1 id="title"></h1><p id="sub"></p></div>
+  <svg id="santa" viewBox="0 0 18 39" shape-rendering="crispEdges" role="img" aria-label="A blocky Santa holding a red envelope"><rect x="6" y="1" width="3" height="2" fill="#f4f4f4"/><rect x="6" y="3" width="6" height="2" fill="#b8231d"/><rect x="5" y="5" width="8" height="3" fill="#b8231d"/><rect x="4.6" y="7" width="8.8" height="2" fill="#f4f4f4"/><rect x="5" y="9" width="8" height="6" fill="#d9a07e"/><rect x="6" y="9" width="2" height="1" fill="#f4f4f4"/><rect x="10" y="9" width="2" height="1" fill="#f4f4f4"/><rect x="6" y="10" width="1" height="1" fill="#fff"/><rect x="7" y="10" width="1" height="1" fill="#2d5fa8"/><rect x="10" y="10" width="1" height="1" fill="#2d5fa8"/><rect x="11" y="10" width="1" height="1" fill="#fff"/><rect x="5" y="12" width="8" height="4" fill="#f4f4f4"/><rect x="8" y="11" width="2" height="1" fill="#c07a5c"/><rect x="8" y="13" width="2" height="1" fill="#7c2f28"/><rect x="5" y="16" width="8" height="11" fill="#b8231d"/><rect x="8" y="16" width="2" height="11" fill="#f4f4f4"/><rect x="5" y="22" width="8" height="2" fill="#1c1a1f"/><rect x="8" y="22" width="2" height="2" fill="#f0bd3c"/><rect x="5" y="26" width="8" height="1" fill="#f4f4f4"/><rect x="1" y="15" width="4" height="8" fill="#a31d18"/><rect x="13" y="15" width="4" height="8" fill="#a31d18"/><rect x="1" y="23" width="4" height="1" fill="#f4f4f4"/><rect x="13" y="23" width="4" height="1" fill="#f4f4f4"/><rect x="1" y="24" width="4" height="3" fill="#1f5b39"/><rect x="13" y="24" width="4" height="3" fill="#1f5b39"/><rect x="5" y="27" width="4" height="7" fill="#a31d18"/><rect x="9" y="27" width="4" height="7" fill="#971a16"/><rect x="5" y="34" width="8" height="1" fill="#f4f4f4"/><rect x="5" y="35" width="4" height="4" fill="#1c1a1f"/><rect x="9" y="35" width="4" height="4" fill="#26232a"/></svg>
+</main>
+<dialog id="ask" class="card" aria-labelledby="askLabel"><form id="askForm">
+  <label id="askLabel" for="who">What's your name?</label>
+  <input id="who" name="who" required maxlength="30" autocomplete="off" placeholder="Type your name">
+  <button>Continue</button>
+</form></dialog>
+<dialog id="bank" class="card" aria-labelledby="bankName bankAmount"><form id="bankForm">
+  <p id="bankName"></p>
+  <strong id="bankAmount"></strong>
+  <label id="bankLabel" for="account">What's your account number?</label>
+  <input id="account" required maxlength="34" pattern="[A-Za-z0-9 ]{6,34}" title="Letters and digits only" autocomplete="off" placeholder="Account number">
+  <button>Copy to send</button>
+  <p id="bankNote" aria-live="polite"></p>
+  <button type="button" class="plain" id="later">Close</button>
+</form></dialog>
+<button id="take">
+  <svg id="envelope" viewBox="0 0 400 260" aria-hidden="true">
+    <g stroke="#1f1b33" stroke-width="5">
+      <path id="flapUp" d="M6 6H394L216 136Q200 148 184 136Z" fill="#b32a16"/>
+      <rect x="4" y="4" width="392" height="252" rx="16" fill="#8f1f10"/>
+      <g id="notes"></g>
+      <path d="M4 20 184 150Q200 162 216 150L396 20V240Q396 256 380 256H20Q4 256 4 240Z" fill="#dc3b22"/>
+      <path id="flap" d="M20 4H380Q396 4 394 16L216 146Q200 158 184 146L6 16Q4 4 20 4Z" fill="#ef5335"/>
+      <g id="face">
+        <circle cx="128" cy="178" r="21" fill="#fff"/><circle cx="272" cy="178" r="21" fill="#fff"/>
+        <g fill="#1f1b33" stroke="none"><circle class="pupil" cx="128" cy="178" r="10"/><circle class="pupil" cx="272" cy="178" r="10"/></g>
+        <circle cx="200" cy="158" r="20" fill="#ffc93c"/>
+        <path id="smirk" d="M172 208Q200 222 226 202" fill="none"/>
+        <path id="happy" d="M164 200H236Q230 238 200 238T164 200Z" fill="#5e1209"/>
+      </g>
+    </g>
+  </svg>
+<i></i><i></i><span id="label"></span></button>
+<script>
+const $=i=>document.getElementById(i),stage=$('stage'),btn=$('take'),env=$('envelope'),santa=$('santa');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const START=[GIFT.to?`${GIFT.to}, this is for you!`:'This is for you!','Santa has a red envelope for you, with cash inside. Just press it.'];
+const MOVES=['hop','run','spin','hide','shrink'];
+// --- What the envelope and the heading say. The mood changes as the tries add up. ---
+const MOODS=[
+  {until:.3,                                         // cocky
+    button:['Nope!','Missed me!','Where to?','So slow!','Try again','Stuck in traffic?','Over here!','Think it\'s easy?','Warm up first','Bye, friend!','Not even close'],
+    story:[
+      ['Oh, it moved','Chase the envelope and press it. It can\'t run forever.'],
+      ['It has legs?','Well, nobody said it didn\'t.'],
+      ['It took the road with no traffic','Is there really such a road in Ulaanbaatar?'],
+      ['This envelope is showing off','Who on earth is its coach?'],
+      ['Did you warm up?','The envelope already has.'],
+      ['It says it\'ll be there in 5 minutes','So that means an hour.'],
+      ['It runs even at minus 30','It says it will freeze if it stops.']]},
+  {until:.6,                                         // nervous
+    button:['Whoa, close!','Not quite','Let me breathe','Stay back','Let\'s talk','Go eat some buuz','Your hand is cold','My feet are numb','I\'m busy','Maybe tomorrow?','Some tea?'],
+    story:[
+      ['The envelope is starting to sweat','And it\'s minus 30 outside.'],
+      ['It keeps looking back','It didn\'t expect you to be this stubborn.'],
+      ['Shall we take a buuz break?','The envelope agrees. So does Santa.'],
+      ['Did it just trip?','It says that was a dance move.'],
+      ['Its phone is ringing','Its coworkers want it at the New Year party.'],
+      ['Santa is laughing','He knows everything, but he won\'t tell.'],
+      ['There seems to be no plan B','Plan A was just to run.']]},
+  {until:.9,                                         // desperate
+    button:['Help!','Santa!','Take my salad!','Battery at 1%','Wait 5 minutes','I\'m not an envelope!','Wrong envelope','I\'m telling Mom','Buuz for a truce?','I\'m begging you','Press the other one'],
+    story:[
+      ['The envelope is bribing you with buuz','It offered three. Don\'t accept.'],
+      ['Its battery is down to 1%','It left the charger at home.'],
+      ['It wants to hide behind the salad','The potato salad lasts three days. The envelope won\'t.'],
+      ['It begged Santa for help','Santa is pretending not to hear.'],
+      ['It claims it isn\'t an envelope','It couldn\'t show any ID.'],
+      ['It tried to leave by the window','It forgot that this is a web page.'],
+      ['Santa wants to close his eyes','He says he can\'t watch any more.']]},
+  {until:1,                                          // exhausted
+    button:['Out of breath...','My legs are gone','One last time','Call me a taxi','I\'m getting old','I\'m tired, friend','Enough already','One buuz...','Oh, fine','Got any water?','Let me sit down'],
+    story:[
+      ['You almost have it!','Just a few tries left. Don\'t blink.'],
+      ['It stopped running and is walking','Even the walking is slow.'],
+      ['It called a taxi','The driver says "there in 5 minutes".'],
+      ['Its legs are on holiday','Their New Year break started early.'],
+      ['It lay down in the snow','Not resting, it says. Thinking.'],
+      ['It will work out next year, it says','That\'s what we all say.'],
+      ['It\'s looking for a white flag','It couldn\'t find one, so it\'s waving a napkin.']]}
+];
+const REACT={
+  fast:['Your finger is smoking!','The envelope has filed a speeding complaint.'],
+  idle:['Did you fall asleep?','The envelope got bored and came back.'],
+  near:['Oh, missed by a millimetre!','The envelope is clutching its heart.'],
+  half:['Exactly halfway!','Did you think there was a break? Nope.'],
+  last:['Just one more!','Hold your breath... now!'],
+  back:['Oh, you\'re back!','The envelope ate two buuz while you were gone.']
+};
+const CAUGHT=['You caught it!','It has no strength left to run, and Santa has it again. Press it now.'];
+let bag=[],bagMood=null,held=0,nextReact=0,clicks=[],idleTimer=0;
+const moodNow=()=>MOODS.find(m=>tries<m.until*TRIES)||MOODS[3];
+function buttonLine(){                               // shuffled: nothing repeats until the mood's lines run out
+  const m=moodNow();if(bagMood!==m||!bag.length){bagMood=m;const old=$('label').textContent;bag=m.button.map(t=>[Math.random(),t]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);if(bag.at(-1)===old)bag.reverse()}
+  return bag.pop()}
+function storyLine(){                                // spreads a mood's headings evenly over its tries
+  const m=moodNow(),i=MOODS.indexOf(m),from=i?MOODS[i-1].until*TRIES:0,to=i===3?TRIES-1:m.until*TRIES;
+  return m.story[Math.max(0,Math.min(m.story.length-1,Math.floor((tries-from)/(to-from)*m.story.length+1e-6)))]}
+function react(what,force){                          // a short remark that holds the heading for a moment
+  const now=performance.now();if(!force&&now<nextReact)return false;held=now+1900;nextReact=now+9000;say(...REACT[what]);return true}
+function fitWords(){                                 // keep the panel one size, so nothing jumps when the text changes
+  const box=$('words').cloneNode(true),[h,p]=[box.querySelector('h1'),box.querySelector('p')];box.removeAttribute('aria-live');box.style.cssText='position:fixed;visibility:hidden;min-height:0';document.body.append(box);let most=0;
+  for(const [a,b] of [START,CAUGHT,...MOODS.flatMap(m=>m.story),...Object.values(REACT)]){h.textContent=a;p.textContent=b;most=Math.max(most,box.offsetHeight)}
+  box.remove();stage.style.setProperty('--words',most+'px')}
+let state='ready',tries=0,lastMove='',hoverFrom=0,mouse={x:-999,y:-999},busy=false,spot='home',pos={x:0,y:0},scale=1;
+
+$('notes').innerHTML=[-13,12,0].map((r,i)=>`<g class="note" style="--r:${r}deg"><rect x="70" y="30" width="260" height="130" rx="8" fill="#8fd6a5" stroke="#2c7a53"/><rect x="84" y="44" width="232" height="102" rx="4" fill="none" stroke="#2c7a53" stroke-width="2"/>${i===2?'<text x="200" y="92" stroke="none"></text>':''}</g>`).join('');
+const amount=document.querySelector('.note text');let won='';
+function printAmount(){amount.textContent=GIFT.amount;
+  if(GIFT.amount.length>10){amount.setAttribute('textLength',215);amount.setAttribute('lengthAdjust','spacingAndGlyphs')}else amount.removeAttribute('textLength');
+  window.fx?.cash?.()}
+const plain=t=>t.normalize('NFC').trim().toLowerCase();
+function meet(name){                                 // the name decides what the cash says
+  won=AMOUNTS.find(a=>a.names.some(n=>plain(n)===plain(name)))?.amount||'';
+  if(won)GIFT.amount=won;
+  GIFT.to=name.trim();START[0]=`${GIFT.to}, this is for you!`;printAmount();fitWords();reset()}
+// After the envelope opens: the account number is only copied for them to send. It is never sent or stored by this page.
+let bankTimer=0;
+function askAccount(){clearTimeout(bankTimer);if(state!=='open'||!won||$('bank').open)return;$('bankName').textContent=`${GIFT.to}, your gift is`;$('bankAmount').textContent=won;$('account').value='';
+  $('bankNote').textContent='Account number only. Never share a PIN, password or card details. This page does not send or save it.';$('bank').showModal()}
+$('later').onclick=()=>$('bank').close();
+$('bankForm').onsubmit=async e=>{e.preventDefault();const text=`${GIFT.to}, ${won}, account number: ${$('account').value.trim()}`;
+  try{await navigator.clipboard.writeText(text);$('bankNote').textContent='Copied! Now paste it in a message to the person who sent you this gift.'}
+  catch{$('bankNote').textContent=`Could not copy. Please send this yourself: ${text}`}};
+$('ask').oncancel=e=>e.preventDefault();
+$('askForm').onsubmit=e=>{e.preventDefault();const name=$('who').value;if(!name.trim()){$('who').value='';$('who').reportValidity();return}$('ask').close();meet(name)};
+
+const say=(a,b)=>{$('title').textContent=a;$('sub').textContent=b};
+const at=(p,s=scale,r=0)=>`translate(${p.x}px,${p.y}px) translate(-50%,-50%) rotate(${r}deg) scale(${s})`;
+const centre=e=>{const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}};
+function place(){                                    // where the envelope belongs right now
+  const r=santa.getBoundingClientRect(),u=r.height/39,w=btn.offsetWidth/2+12,h=btn.offsetHeight/2;
+  if(spot==='home')pos={x:r.left+r.width/2,y:r.top+u*(state==='open'?27:21.5)};
+  else if(spot==='behind')pos={x:r.left+r.width/2+u*10,y:r.top+u*13};
+  else pos={x:Math.max(w,Math.min(innerWidth-w,pos.x)),y:Math.max(h+56,Math.min(innerHeight-h-30,pos.y))};
+  btn.style.transform=at(pos);nudge()}
+function nudge(){const l=$('label').offsetWidth/2+8;$('label').style.setProperty('--nudge',(Math.max(l,Math.min(innerWidth-l,pos.x))-pos.x)/scale+'px')}   // keep the words on screen
+function freeSpot(){                                 // far from here, and not on top of the words
+  const w=btn.offsetWidth/2+16,h=btn.offsetHeight/2+56,t=$('words').getBoundingClientRect(),e=santa.getBoundingClientRect();
+  const hits=(p,r)=>p.x+w>r.left&&p.x-w<r.right&&p.y+h>r.top&&p.y-h<r.bottom;let best,top=-1e9;
+  for(let i=0;i<60;i++){const p={x:w+Math.random()*(innerWidth-2*w),y:h+Math.random()*(innerHeight-2*h)};
+    const score=Math.min(Math.hypot(p.x-pos.x,p.y-pos.y),360)+Math.random()*80-(hits(p,t)?3000:0)-(hits(p,e)?700:0)-(Math.hypot(p.x-mouse.x,p.y-mouse.y)<150?500:0);
+    if(score>top){top=score;best=p}}
+  return best}
+async function escape(how){
+  busy=true;const from={...pos},was=scale,wasBehind=spot==='behind';scale=how==='shrink'?.62:1;
+  if(how==='home'||how==='hide')spot=how==='home'?'home':'behind';else{pos=freeSpot();spot='free'}
+  if(!wasBehind)btn.classList.remove('behind');if(how!=='home')btn.classList.add('away');
+  place();
+  if(!calm){
+    const d=Math.hypot(pos.x-from.x,pos.y-from.y),ms=how==='home'?1100:Math.min(460,260+d*.22),lift={hop:150,run:0,spin:110,hide:120,shrink:60,home:0}[how],turns=how==='spin'?720:0;
+    const legs=how==='run'||how==='home';btn.classList.toggle('run',legs);
+    const frames=[];for(let i=0;i<=16;i++){const t=i/16;
+      const y=from.y+(pos.y-from.y)*t-lift*4*t*(1-t);
+      frames.push({transform:at({x:from.x+(pos.x-from.x)*t,y:Math.max(34,y)},was+(scale-was)*t,turns*t+(legs?(i%2?5:-5)*(t<1):0))})}
+    // Come out from behind (or slip behind) while out of the way of Santa
+    if(wasBehind)setTimeout(()=>btn.classList.remove('behind'),ms*.2);
+    if(how==='hide')setTimeout(()=>btn.classList.add('behind'),ms*.45);
+    await btn.animate(frames,{duration:ms,easing:how==='home'?'linear':'cubic-bezier(.3,.1,.3,1)'}).finished;
+    btn.classList.remove('run');
+    btn.animate([{transform:at(pos)},{transform:at(pos)+' scale(1.12,.84)'},{transform:at(pos)}],{duration:170})}
+  btn.classList.toggle('behind',how==='hide');btn.classList.toggle('away',spot!=='home');place();busy=false;if(spot==='free')window.fx?.land?.(pos.x,pos.y+btn.offsetHeight/2*scale+6);if(state==='caught'&&spot!=='home')giveUp()}
+function rain(){if(calm)return;if(window.fx)return fx.rain();const o=centre(env);
+  for(let i=0;i<46;i++){const b=document.createElement('div');b.className='bill';document.body.append(b);
+    const x=o.x+(Math.random()-.5)*innerWidth*1.1,up=o.y-innerHeight*(.25+Math.random()*.5),r=Math.random()*720-360;
+    b.animate([{transform:`translate(${o.x}px,${o.y-60}px) scale(.3)`,easing:'cubic-bezier(.1,.7,.4,1)'},
+      {transform:`translate(${o.x+(x-o.x)*.7}px,${up}px) rotate(${r*.5}deg)`,offset:.3,easing:'cubic-bezier(.5,0,.8,.7)'},
+      {transform:`translate(${x}px,${innerHeight+60}px) rotate(${r}deg) rotateX(${r*3}deg)`}],
+      {duration:2200+Math.random()*1800,delay:380+Math.random()*250,fill:'both'}).finished.then(()=>b.remove())}}
+function follow(ms){const end=performance.now()+ms;(function f(){if(!busy)place();if(performance.now()<end)requestAnimationFrame(f)})()}
+function giveUp(){clearTimeout(idleTimer);$('label').textContent='Fine, take it';say(...CAUGHT);stage.classList.remove('chase');escape('home')}
+function reset(){state='ready';clearTimeout(idleTimer);clearTimeout(bankTimer);bag=[];bagMood=null;held=nextReact=0;clicks=[];tries=0;scale=1;spot='home';btn.classList.remove('away','behind');stage.classList.remove('open');$('label').textContent='Take it';say(...START);hoverFrom=performance.now()+900;follow(700)}
+function attempt(){                                  // one hover or one click
+  if(state==='ready'){state='chase';stage.classList.add('chase')}
+  tries++;window.fx?.bump();
+  if(tries>=TRIES){state='caught';if(!busy)giveUp();return}
+  if(tries===Math.round(TRIES/2))react('half',true);
+  else if(tries===TRIES-1)react('last',true);
+  else if(performance.now()>held){const now=storyLine();if($('title').textContent!==now[0])say(...now)}
+  clearTimeout(idleTimer);idleTimer=setTimeout(bored,5000);
+  if(busy)return;                                    // caught it mid-run: counts, but it keeps going
+  dodge()}
+function dodge(how){const names=MOVES.filter(m=>m!==lastMove);how=how||names[Math.floor(Math.random()*names.length)];lastMove=how;$('label').textContent=buttonLine();escape(how)}
+function bored(){if(state!=='chase'||busy||document.hidden)return;react('idle',true);dodge('hop')}
+document.addEventListener('visibilitychange',()=>{clearTimeout(idleTimer);if(!document.hidden&&state==='chase'){react('back',true);idleTimer=setTimeout(bored,5000)}});
+addEventListener('pointerdown',e=>{if(state!=='chase'||btn.contains(e.target))return;const r=btn.getBoundingClientRect();
+  if(Math.hypot(Math.max(r.left-e.clientX,0,e.clientX-r.right),Math.max(r.top-e.clientY,0,e.clientY-r.bottom))<45&&tries<TRIES-1)react('near')});
+const chasing=()=>state==='ready'||state==='chase';
+btn.onpointerenter=e=>{if(e.pointerType!=='touch'&&!busy&&chasing()&&performance.now()>hoverFrom)attempt()};   // a tap counts once, as a click
+onpointermove=e=>{mouse=e.pointerType==='touch'?{x:-999,y:-999}:{x:e.clientX,y:e.clientY}};
+btn.onclick=()=>{
+  if(chasing()){attempt();const now=performance.now();clicks=clicks.filter(t=>now-t<1600);clicks.push(now);if(clicks.length>5&&state==='chase'&&tries<TRIES-1&&now>held)react('fast')}
+  else if(busy)return;
+  else if(state==='caught'){state='open';stage.classList.add('open');say(won?`You got ${won}!`:'Merry Christmas and Happy New Year!',GIFT.message+(GIFT.from?` From: ${GIFT.from}.`:''));$('label').textContent=won?'Claim my gift':'Seal it again';follow(700);rain();clearTimeout(bankTimer);bankTimer=setTimeout(askAccount,4500)}
+  else if(won)askAccount();                          // a guest with a gift never loses this screen by tapping again
+  else reset()};
+onresize=()=>{fitWords();place();lights()};
+// Christmas scene: string of lights, two trees, falling snow
+const COLOURS=['#ffc93c','#ff6b52','#8fe0ff','#fff'];
+function lights(){const n=Math.max(3,Math.round(innerWidth/190)),w=innerWidth/n;let d='M0 6',o='';
+  for(let i=0;i<n;i++){d+=`Q${(i+.5)*w} 74 ${(i+1)*w} 6`;
+    for(const t of [.14,.38,.62,.86]){const x=(i+t)*w,y=6+136*t*(1-t),k=o.length;
+      o+=`<g transform="translate(${x} ${y})"><rect x="-4" y="-2" width="8" height="8" fill="#1f1b33"/><ellipse class="bulb" cy="14" rx="7" ry="10" fill="${COLOURS[(i*4+Math.round(t*4))%4]}" style="animation-delay:-${(k*.37)%3.6}s"/></g>`}}
+  $('lights').innerHTML=`<path d="${d}" fill="none" stroke="#1f1b33" stroke-width="4"/>${o}`}
+const tree=side=>`<svg class="tree ${side}" viewBox="0 0 220 300"><g stroke="#1f1b33" stroke-width="5" stroke-linejoin="round"><rect x="94" y="250" width="32" height="46" fill="#8a5230"/>
+  <path d="M110 120 206 254H14Z" fill="#0f7a4f"/><path d="M110 70 184 186H36Z" fill="#149060"/><path d="M110 26 162 118H58Z" fill="#1ba873"/>
+  <path d="M110 4l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2Z" fill="#ffc93c"/></g>
+  ${[[92,98],[126,80],[74,166],[112,150],[146,170],[52,234],[96,220],[134,238],[170,230]].map(([x,y],i)=>`<circle class="bulb" cx="${x}" cy="${y}" r="8" fill="${COLOURS[i%4]}" style="animation-delay:-${i*.6}s"/>`).join('')}</svg>`;
+$('scene').innerHTML=tree('l')+tree('r')+(calm?'':Array.from({length:44},()=>{const z=3+Math.random()*6,t=7+Math.random()*9;
+  return `<div class="flake" style="left:${Math.random()*100}%;width:${z}px;height:${z}px;--drift:${Math.random()*120-60}px;animation-duration:${t}s;animation-delay:-${Math.random()*t}s"></div>`}).join(''));
+lights();
+// The envelope watches whoever is chasing it
+const eyes=[...document.querySelectorAll('.pupil')];
+(function look(){requestAnimationFrame(look);const r=env.getBoundingClientRect(),k=400/r.width,p=mouse.x>-900?mouse:centre(env);
+  if(window.fx)return;
+  for(const e of eyes){const dx=(p.x-r.left)*k-e.cx.baseVal.value,dy=(p.y-r.top)*k-e.cy.baseVal.value,d=Math.hypot(dx,dy)||1,m=Math.min(9,d/8);
+    e.setAttribute('transform',`translate(${dx/d*m} ${dy/d*m})`)}})();
+printAmount();fitWords();reset();$('ask').showModal();if(document.fonts)document.fonts.ready.then(()=>{fitWords();place()});
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// --- 3D scene (three.js). If it cannot load, the flat drawing stays on screen instead. ---
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
+import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
+
+const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});
+const small=Math.min(innerWidth,innerHeight)<600;
+let ratio=Math.min(devicePixelRatio,small?1.6:1.5),film=true;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;renderer.transmissionResolutionScale=.5;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,10,6000),uT={value:0};
+
+// --- Helpers. One unit is one screen pixel at depth 0, so 3D things line up with the page. ---
+let W=1,H=1,D=1;
+const at3=(px,py,z=0)=>{const k=(D-z)/D;return new THREE.Vector3((px-W/2)*k,(H/2-py)*k,z)};
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a);
+const mat=(color,o={})=>new THREE.MeshPhysicalMaterial({color,roughness:.5,...o});
+const mesh=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);return o};
+const shade=(o,cast=true,take=true)=>{o.castShadow=cast;o.receiveShadow=take;return o};
+const ball=new THREE.SphereGeometry(1,40,28);
+const canvas=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d',{willReadFrequently:true}),w,h);return c};
+const colour=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t},data=c=>{const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t};
+const soft=colour(canvas(64,64,g=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.35,'#ffffffb0');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,64,64)}));
+const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
+const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v};
+function normals(c,strength){                        // grey height picture -> normal map
+  const w=c.width,h=c.height,src=c.getContext('2d').getImageData(0,0,w,h).data,at=(x,y)=>src[(((y+h)%h)*w+(x+w)%w)*4]/255;
+  return data(canvas(w,h,g=>{const o=g.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=(at(x-1,y)-at(x+1,y))*strength,b=(at(x,y+1)-at(x,y-1))*strength,l=1/Math.hypot(a,b,1),i=(y*w+x)*4;
+    o.data[i]=(a*l*.5+.5)*255;o.data[i+1]=(b*l*.5+.5)*255;o.data[i+2]=(l*.5+.5)*255;o.data[i+3]=255}g.putImageData(o,0,0)}))}
+function snowflake(g,x,y,r,w){g.save();g.translate(x,y);g.lineWidth=w;g.lineCap='round';for(let i=0;i<6;i++){g.rotate(Math.PI/3);g.beginPath();g.moveTo(0,0);g.lineTo(0,-r);for(const [a,b] of [[.45,.26],[.7,.2]]){g.moveTo(-r*b,-r*(a+b*.8));g.lineTo(0,-r*a);g.lineTo(r*b,-r*(a+b*.8))}g.stroke()}g.restore()}
+
+// --- Light: a real snowy town square at night, a warm lamp and a cool rim ---
+const sun=new THREE.DirectionalLight('#ffd3a0',2.6),rim=new THREE.DirectionalLight('#86b6ff',2.4);
+sun.castShadow=true;sun.shadow.mapSize.setScalar(small?1024:2048);sun.shadow.bias=-.0006;sun.shadow.normalBias=1.5;sun.shadow.radius=7;scene.add(sun,sun.target,rim);
+const pm=new THREE.PMREMGenerator(renderer);
+try{const hdr=await Promise.race([new RGBELoader().loadAsync('assets/night.hdr'),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),9000))]);
+  hdr.mapping=THREE.EquirectangularReflectionMapping;scene.background=hdr;scene.environment=pm.fromEquirectangular(hdr).texture;
+  scene.backgroundBlurriness=.035;scene.backgroundIntensity=.55;scene.environmentIntensity=.6;scene.backgroundRotation.y=scene.environmentRotation.y=1.2}
+catch(e){scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.35;
+  scene.background=colour(canvas(64,512,(g,w,h)=>{const s=g.createLinearGradient(0,0,0,h);s.addColorStop(0,'#050b18');s.addColorStop(1,'#33507a');g.fillStyle=s;g.fillRect(0,0,w,h)}))}
+
+// --- Snowy ground: drifts, grain, sparkles, footprints ---
+const far=new THREE.Group();scene.add(far);
+const grain=normals(canvas(512,512,(g,w,h)=>{const o=g.createImageData(w,h);for(let i=0;i<w*h;i++){const x=i%w,y=i/w|0,v=noise(x/7,y/7)*90+noise(x/2.3,y/2.3)*80+Math.random()*60;o.data.set([v,v,v,255],i*4)}g.putImageData(o,0,0)}),1.6);
+grain.wrapS=grain.wrapT=THREE.RepeatWrapping;
+const snowMat=mat('#e9f0fb',{roughness:.82,normalMap:grain,normalScale:new THREE.Vector2(.55,.55),emissive:'#24406e',emissiveIntensity:.1});
+snowMat.onBeforeCompile=s=>{s.uniforms.uT=uT;s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
+  s.fragmentShader='varying vec3 vW;uniform float uT;\nfloat h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  {vec2 q=vec2(vW.x,vW.y*1.6+vW.z*.4)/3.2,c=floor(q);float h=h2(c);float s=step(.975,h)*smoothstep(.42,.05,length(fract(q)-.5))*pow(.5+.5*sin(uT*1.3+h*4000.),10.);totalEmissiveRadiance+=vec3(.85,.93,1.)*s*2.;}`)};
+const ground=shade(mesh(new THREE.PlaneGeometry(1,1,150,80),snowMat),false,true);ground.frustumCulled=false;far.add(ground);
+let top=0,drop=1;
+const groundY=(x,z)=>{const u=(z+450)/390;return top-(u>0?drop*u**1.6:70*u*u)-(x/W)**2*H*.05+(noise(x*.0055+9,z*.009+3)-.5)*34+(noise(x*.019,z*.03+7)-.5)*9};
+const prints=[],printMap=colour(canvas(64,96,(g,w,h)=>{g.filter='blur(4px)';g.fillStyle='#ffffffd0';g.beginPath();g.ellipse(32,52,23,38,0,0,7);g.fill();g.fillStyle='#22355c';g.beginPath();g.ellipse(32,46,18,33,0,0,7);g.fill()}));
+for(let i=0;i<36;i++){const p=mesh(new THREE.PlaneGeometry(13,20),new THREE.MeshBasicMaterial({map:printMap,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}));p.visible=false;p.renderOrder=1;far.add(p);prints.push(p)}
+const ray=new THREE.Raycaster();let nextPrint=0;
+
+// --- Trees: every needle is modelled once on a branch, and the branch is repeated ---
+const TINTS=['#ffb52e','#ff3b2b','#4fc3ff','#fff1d6'];
+const glow=Array.from({length:8},(_,i)=>new THREE.MeshStandardMaterial({color:'#221a10',emissive:TINTS[i%4],roughness:.25}));
+const gold=new THREE.MeshStandardMaterial({color:'#ffc35a',metalness:1,roughness:.24}),ruby=mat('#c0141c',{metalness:.55,roughness:.16,clearcoat:1});
+const branch=(()=>{const p=[],n=[],c=[],green=new THREE.Color('#1e5238'),tip=new THREE.Color('#4d8a5c'),white=new THREE.Color('#e8f1fb'),wood=new THREE.Color('#4a3021');
+  const tri=(a,b,d,nn,ca,cb)=>{p.push(...a.toArray(),...b.toArray(),...d.toArray());for(let i=0;i<3;i++)n.push(...nn.toArray());c.push(...ca.toArray(),...ca.toArray(),...cb.toArray())};
+  const twig=(o,dir,len)=>{const side=V3(0,1,0).cross(dir).normalize();for(const w of [side,V3(0,1,0)]){const k=w.clone().multiplyScalar(len*.014+.3);tri(o.clone().add(k),o.clone().sub(k),o.clone().addScaledVector(dir,len),V3(0,1,0),wood,wood)}
+    const step=small?2.6:1.7;for(let d=len*.06;d<len;d+=step)for(let q=0;q<3;q++){const a=rnd(0,6.28),r=side.clone().multiplyScalar(Math.cos(a)).add(V3(0,Math.sin(a)*.8,0)),v=dir.clone().multiplyScalar(rnd(.7,1.1)).add(r).normalize(),L=rnd(8,12)*(1-.35*d/len),b=o.clone().addScaledVector(dir,d);
+      const w=v.clone().cross(V3(rnd(-1,1),1,rnd(-1,1))).normalize().multiplyScalar(.62),up=r.clone().multiplyScalar(.6).add(V3(0,.8,0)).normalize(),iced=r.y>.15&&Math.random()<.42;
+      tri(b.clone().add(w),b.clone().sub(w),b.clone().addScaledVector(v,L),up,iced?white:green,iced?white:tip)}};
+  const main=V3(1,0,0);twig(V3(0,0,0),main,100);for(let i=0;i<6;i++)for(const s of [-1,1])twig(V3(16+i*13,0,0),V3(.78,-.04,s*.62).normalize(),46-i*6);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));return g})();
+const needles=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.75});
+const clump=new THREE.SphereGeometry(1,10,7);{const p=clump.attributes.position;for(let i=0;i<p.count;i++){const v=V3().fromBufferAttribute(p,i),k=.8+noise(v.x*2+5,v.y*2+v.z*2+5)*.5;p.setXYZ(i,v.x*k,Math.max(v.y,-.25)*k,v.z*k)}clump.computeVertexNormals()}
+const cap=mat('#eef4ff',{roughness:.85,emissive:'#24406e',emissiveIntensity:.1});
+const starShape=new THREE.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5,r=i%2?8:19;starShape[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r)}
+function tree(){const g=new THREE.Group(),n=small?120:190,twigs=new THREE.InstancedMesh(branch,needles,n),caps=new THREE.InstancedMesh(clump,cap,n*2),o=new THREE.Object3D(),q=new THREE.Object3D(),tint=new THREE.Color();let k=0;
+  const wide=t=>(1-t)**.92*112+7;
+  for(let i=0;i<n;i++){const t=(i/n)**1.35*.97,R=wide(t)*rnd(.86,1.08),a=i*2.39996+rnd(-.2,.2),y=34+t*266;
+    o.position.set(0,y,0);o.rotation.set(0,-a,(-.3+t*.95)+rnd(-.08,.08),'YXZ');o.scale.set(R/100,R/100*rnd(.9,1.2),R/100);o.updateMatrix();twigs.setMatrixAt(i,o.matrix);twigs.setColorAt(i,tint.setHSL(.4+rnd(-.02,.02),.1,rnd(.62,1)));
+    for(const f of [rnd(.45,.62),rnd(.75,.95)])if(Math.random()<.62){q.position.set(f*100,3.5,rnd(-14,14)).applyMatrix4(o.matrix);q.rotation.copy(o.rotation);const s=rnd(.6,1.15)*(R/112+.12);q.scale.set(15*s,4.2*s,9*s);q.updateMatrix();caps.setMatrixAt(k++,q.matrix)}
+    if(i%5===2){const b=mesh(ball,glow[i%8]);b.position.set(94,-2,0).applyMatrix4(o.matrix);b.scale.set(3.1,4.2,3.1);g.add(b)}
+    if(i%17===5&&t<.8){const b=mesh(ball,i%2?ruby:gold);b.position.set(90,-9,0).applyMatrix4(o.matrix);b.scale.setScalar(7.5);g.add(b)}}
+  caps.count=k;caps.receiveShadow=twigs.receiveShadow=true;
+  const hidden=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});for(const [r,h,y] of [[92,130,95],[66,120,170],[38,110,245]]){const s=mesh(new THREE.ConeGeometry(r,h,20),hidden,0,y,0);s.castShadow=true;g.add(s)}
+  const star=mesh(new THREE.ExtrudeGeometry(starShape,{depth:3,bevelSize:2.5,bevelThickness:4,bevelSegments:2}),new THREE.MeshStandardMaterial({color:'#ffc35a',emissive:'#ff9a1f',emissiveIntensity:.7,metalness:.8,roughness:.25}),0,318,-2);
+  g.add(twigs,caps,shade(mesh(new THREE.CylinderGeometry(4,11,290,14),mat('#3b271a',{roughness:.95}),0,140,0)),star);g.userData.star=star;return g}
+const trees=[tree(),tree()];far.add(...trees);
+
+// --- Glass ornaments and the string of lights ---
+const hang=new THREE.Group(),string=new THREE.Group();scene.add(hang,string);
+const baubles=[[.09,.33,1,'#ffffff'],[.91,.27,.86,'#ffd2c8'],[.2,.57,.55,'#cdeeff'],[.8,.52,.62,'#ffe6b0'],[.7,.17,.46,'#d9ffe9']].map(([x,y,s,c],i)=>{const g=new THREE.Group();
+  const b=mesh(ball,new THREE.MeshPhysicalMaterial({color:c,transmission:1,roughness:.03,ior:1.3,thickness:46,clearcoat:1,clearcoatRoughness:.03,iridescence:.6,iridescenceIOR:1.3,envMapIntensity:2}));b.scale.setScalar(46);
+  const line=mesh(new THREE.CylinderGeometry(.6,.6,1,6),gold);g.add(b,mesh(new THREE.CylinderGeometry(8,9,11,28,1),gold,0,50,0),line);g.userData={x,y,s,i,line};hang.add(g);return g});
+
+// --- The envelope, in the same 400 by 260 units as the flat drawing ---
+const envelope=new THREE.Group();scene.add(envelope);
+const X=x=>x-200,Y=y=>130-y,fit=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/400,1/260);t.offset.set(.5,.5);return t};
+// Paper: thousands of fibres, plus soft fold lines
+const paper=fit(normals(canvas(1200,780,(g,w,h)=>{g.fillStyle='#808080';g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const x=rnd(0,w),y=rnd(0,h),a=rnd(0,6.3),l=rnd(5,26);g.strokeStyle=Math.random()<.5?'#ffffff1c':'#0000001c';g.lineWidth=rnd(.6,1.8);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a)*l*.5+rnd(-4,4),y+Math.sin(a)*l*.5+rnd(-4,4),x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}
+  g.filter='blur(5px)';g.lineWidth=7;for(const [a,b,c,d,s] of [[60,770,560,440,'#0008'],[1140,770,640,440,'#0008'],[70,776,566,452,'#fff7'],[1130,776,634,452,'#fff7'],[0,26,1200,30,'#0009'],[330,120,470,60,'#0004'],[900,700,1010,640,'#0004']]){g.strokeStyle=s;g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}}),2.2));
+const foilArt=(g,k,ink)=>{g.save();g.scale(k,k);g.strokeStyle=ink;snowflake(g,200,58,34,2.4);snowflake(g,128,40,18,1.7);snowflake(g,272,40,18,1.7);snowflake(g,72,25,9,1.2);snowflake(g,328,25,9,1.2);snowflake(g,36,222,15,1.5);snowflake(g,364,222,15,1.5);snowflake(g,64,236,7,1);snowflake(g,336,236,7,1);
+  g.fillStyle=ink;for(const [x,y] of [[165,30],[235,30],[100,52],[300,52],[165,84],[235,84],[28,194],[372,194],[88,240],[312,240]]){g.beginPath();g.arc(x,y,1.5,0,7);g.fill()}
+  g.lineWidth=1.4;g.beginPath();g.moveTo(13,52);g.lineTo(13,232);g.quadraticCurveTo(13,247,28,247);g.lineTo(372,247);g.quadraticCurveTo(387,247,387,232);g.lineTo(387,52);g.stroke();g.restore()};
+const skin=base=>fit(colour(canvas(1600,1040,(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){g.fillStyle=Math.random()<.5?'#ff8a7016':'#5a000018';g.beginPath();g.ellipse(rnd(0,w),rnd(0,h),rnd(2,14),rnd(1,3),rnd(0,3),0,7);g.fill()}foilArt(g,4,'#ffcf73')})));
+const orm=fit(data(canvas(1600,1040,(g,w,h)=>{g.fillStyle='#ff9400';g.fillRect(0,0,w,h);foilArt(g,4,'#0040ff')})));   // red = see-through, green = rough, blue = metal
+const card=(base,o)=>new THREE.MeshPhysicalMaterial({map:skin(base),normalMap:paper,normalScale:new THREE.Vector2(.55,.55),roughness:1,roughnessMap:orm,metalness:1,metalnessMap:orm,transmissionMap:orm,transmission:.34,thickness:6,ior:1.2,sheen:.25,sheenRoughness:.6,sheenColor:new THREE.Color('#ff7a5c'),...o});
+function outline(path){const s=new THREE.Shape();for(const [c,...p] of path){const q=p.map((n,i)=>i%2?Y(n):X(n));s[c==='M'?'moveTo':c==='L'?'lineTo':'quadraticCurveTo'](...q)}return s}
+const plate=(path,depth,m,z,b=1.3)=>mesh(new THREE.ExtrudeGeometry(outline(path),{depth,bevelSize:b,bevelThickness:b,bevelSegments:4,curveSegments:16}),m,0,0,z);
+function piping(points,z,r=1.25){const c=new THREE.CurvePath(),v=points.map(([x,y])=>V3(X(x),Y(y),z));c.add(new THREE.LineCurve3(v[0],v[1]));c.add(new THREE.QuadraticBezierCurve3(v[1],v[2],v[3]));c.add(new THREE.LineCurve3(v[3],v[4]));return mesh(new THREE.TubeGeometry(c,120,r,8),gold)}
+const back=shade(plate([['M',18,4],['L',382,4],['Q',396,4,396,18],['L',396,242],['Q',396,256,382,256],['L',18,256],['Q',4,256,4,242],['L',4,18],['Q',4,4,18,4]],2.5,mat('#8e1410',{normalMap:paper,roughness:.8}),-16));
+const pocket=shade(plate([['M',4,26],['Q',5,17,13,24],['L',184,150],['Q',200,161,216,150],['L',387,24],['Q',395,17,396,26],['L',396,242],['Q',396,256,382,256],['L',18,256],['Q',4,256,4,242],['L',4,26]],2.5,card('#c3160f'),9),false);
+const hinge=new THREE.Group();hinge.position.set(0,Y(4),16);
+const flap=shade(plate([['M',18,4],['L',382,4],['Q',397,5,388,17],['L',216,146],['Q',200,157,184,146],['L',12,17],['Q',3,5,18,4]],2,card('#d11d14',{side:THREE.DoubleSide}),0),false);
+const lip=piping([[12,17],[184,146],[200,157],[216,146],[388,17]],1.4);flap.position.y=lip.position.y=-Y(4);hinge.add(flap,lip);envelope.add(back,pocket,hinge,piping([[13,24],[184,150],[200,161],[216,150],[387,24]],11));
+
+// --- Cash: our own festive print, not a real banknote ---
+const LINES=['HAPPY NEW YEAR','HOLIDAY GIFT'];
+await Promise.race([document.fonts.load('800 60px Rubik',LINES.join('')+GIFT.amount+'0123456789,₮'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
+const drawCash=(g,w,h)=>{const s=g.createLinearGradient(0,0,w,h);s.addColorStop(0,'#cfe6cf');s.addColorStop(.5,'#e6eed6');s.addColorStop(1,'#a9d3b4');g.fillStyle=s;g.fillRect(0,0,w,h);
+  for(let i=0;i<5000;i++){g.fillStyle=Math.random()<.5?'#ffffff30':'#2b5b4020';g.fillRect(rnd(0,w),rnd(0,h),rnd(1,5),1)}
+  const rose=(x,y,R,a,b,ink)=>{g.strokeStyle=ink;g.lineWidth=1.3;for(let k=0;k<7;k++){g.beginPath();for(let i=0;i<=360;i++){const t=i*Math.PI/180,r=R*(.62+.055*k+.13*Math.cos(t*a+k*.35)*Math.cos(t*b));g[i?'lineTo':'moveTo'](x+Math.cos(t)*r,y+Math.sin(t)*r)}g.stroke()}};
+  g.strokeStyle='#2f7a5533';g.lineWidth=1.2;for(let k=0;k<34;k++){g.beginPath();for(let x=0;x<=w;x+=10)g.lineTo(x,k*16+Math.sin(x*.012+k*.35)*22);g.stroke()}
+  rose(w/2,h/2,215,12,3,'#1f6b46a0');rose(150,h/2,115,8,2,'#a8322499');rose(w-150,h/2,115,8,2,'#a8322499');
+  g.strokeStyle='#1c5a3c';g.lineWidth=9;g.strokeRect(22,22,w-44,h-44);g.lineWidth=2.5;g.strokeRect(38,38,w-76,h-76);
+  g.strokeStyle='#8f2418';snowflake(g,150,h/2,54,5);snowflake(g,w-150,h/2,54,5);g.strokeStyle='#1c5a3c';for(const [x,y] of [[78,80],[w-78,80],[78,h-80],[w-78,h-80]])snowflake(g,x,y,24,3);
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#123f2a';g.font='800 128px Rubik,system-ui,sans-serif';g.strokeStyle='#eef5e4';g.lineWidth=16;g.lineJoin='round';g.strokeText(GIFT.amount,w/2,h/2+6,560);g.fillText(GIFT.amount,w/2,h/2+6,560);
+  g.font='800 30px Rubik,system-ui,sans-serif';g.fillText(LINES[0],w/2,84);g.fillText(LINES[1],w/2,h-80)};
+const cash=canvas(1040,520,drawCash),cashMaps=[];
+const bendy=(amp,k,speed,curl)=>{const map=colour(cash);cashMaps.push(map);const m=new THREE.MeshStandardMaterial({map,roughness:.78,side:THREE.DoubleSide});m.onBeforeCompile=s=>{s.uniforms.uT=uT;s.vertexShader='uniform float uT;\n'+s.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+    float ph=0.;
+    #ifdef USE_INSTANCING
+      ph=float(gl_InstanceID)*1.7;
+    #endif
+    float wv=position.x*${k}+position.y*${k*.4}+uT*${speed}+ph;objectNormal=normalize(vec3(-cos(wv)*${amp*k}-position.x*${2*curl},-cos(wv)*${amp*k*.4},1.));`.replace(/(?<![\w.])(-?\d+)(?![\w.])/g,'$1.'))
+    .replace('#include <begin_vertex>',`#include <begin_vertex>\ntransformed.z+=sin(wv)*${amp.toFixed(3)}+position.x*position.x*${curl.toFixed(6)};`)};return m};
+const noteMat=bendy(3.2,.021,1.1,.00012),notes=[-13,12,0].map((r,i)=>{const n=shade(mesh(new THREE.PlaneGeometry(260,130,30,8),noteMat));n.userData={r:-r*Math.PI/180,z:-8+i*5};envelope.add(n);return n});
+
+// --- Face of the envelope ---
+const white=mat('#f4f1ea',{roughness:.16,clearcoat:1}),dark=mat('#0c0a14',{roughness:.06,clearcoat:1}),iris=mat('#5b2f16',{roughness:.15,clearcoat:1});
+const pupils=[128,272].map(x=>{const e=shade(mesh(ball,white,X(x),Y(182),12));e.scale.set(22,22,13);const p=new THREE.Group(),a=mesh(ball,iris),b=mesh(ball,dark,0,0,2);a.scale.set(12.5,12.5,4);b.scale.set(8,8,3.4);p.add(a,b);p.position.set(X(x),Y(182),22);p.userData.x=X(x);envelope.add(e,p);return p});
+// Wax seal with an uneven edge and a pressed snowflake; it doubles as the nose
+const seal=(()=>{const g=new THREE.LatheGeometry([[0,5],[15,5],[17.5,5.4],[19,7.6],[22,8],[24.5,6],[25.5,3],[25,0]].map(p=>new THREE.Vector2(...p)),96);g.rotateX(Math.PI/2);const p=g.attributes.position,uv=g.attributes.uv;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),r=Math.hypot(x,y),a=Math.atan2(y,x),k=r>18?1+(Math.sin(a*3+1)*.05+Math.sin(a*5)*.035+Math.sin(a*2+2)*.05)*(r-18)/7:1;p.setXY(i,x*k,y*k);uv.setXY(i,x/52+.5,y/52+.5)}g.computeVertexNormals();
+  const press=normals(canvas(256,256,(c,w)=>{c.fillStyle='#777';c.fillRect(0,0,w,w);c.filter='blur(1.6px)';c.strokeStyle='#fff';snowflake(c,w/2,w/2,62,9)}),5);
+  return shade(mesh(g,mat('#d79a2b',{metalness:.62,roughness:.34,clearcoat:.7,clearcoatRoughness:.25,normalMap:press,normalScale:new THREE.Vector2(1.3,1.3)}),0,Y(156),17))})();
+const smile=mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V3(-28,Y(210),12),V3(0,Y(226),13.5),V3(27,Y(205),12)),24,2.4,12),dark);
+const grinShape=outline([['M',164,200],['L',236,200],['Q',231,240,200,240],['Q',169,240,164,200]]),grin=new THREE.Group();
+grin.add(mesh(new THREE.ExtrudeGeometry(grinShape,{depth:.6,bevelSize:2,bevelThickness:1,curveSegments:20}),mat('#3a0806',{roughness:.4}),0,0,12),mesh(new THREE.ExtrudeGeometry(outline([['M',180,236],['Q',184,222,200,222],['Q',216,222,220,236],['Q',200,243,180,236]]),{depth:.6,bevelSize:1,bevelThickness:1.4,curveSegments:16}),mat('#d8554f',{roughness:.35,clearcoat:.6}),0,0,13.5));
+envelope.add(seal,smile,grin);
+
+// --- Santa, built from blocks with one texture pixel per unit. Feet at 0, top of the hat near 39 ---
+const claus=new THREE.Group();scene.add(claus);
+const RED='#b8231d',FUR='#eceef2',SKIN='#d9a07e',COAL='#1c1a1f',GOLD='#f0bd3c',MITT='#1f5b39';
+function block(w,h,d,paint,x=0,y=0,z=0){               // paint(face,column,row) -> colour; faces: right left top bottom front back
+  const face=(f,a,b)=>{const t=colour(canvas(Math.max(1,Math.round(a)),Math.max(1,Math.round(b)),(g,W,H)=>{const c=new THREE.Color(),o={};for(let j=0;j<H;j++)for(let i=0;i<W;i++){c.set(typeof paint==='string'?paint:paint(f,i,j)).getHSL(o);c.setHSL(o.h,o.s,Math.max(0,Math.min(1,o.l*(1+rnd(-.09,.07)))));g.fillStyle='#'+c.getHexString();g.fillRect(i,j,1,1)}}));
+    t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearMipmapLinearFilter;return new THREE.MeshStandardMaterial({map:t,roughness:.95})};
+  return shade(mesh(new THREE.BoxGeometry(w,h,d),[face('right',d,h),face('left',d,h),face('top',w,d),face('bottom',w,d),face('front',w,h),face('back',w,h)],x,y,z))}
+const joint=(x,y,...parts)=>{const g=new THREE.Group();g.position.set(x,y,0);g.add(...parts);claus.add(g);return g};
+const FACE=['ssssssss','ssssssss','sffssffs','swbssbws','ssssssss','ffffffff','ffffffff','ffffffff'],INK={s:SKIN,f:FUR,w:'#ffffff',b:'#2d5fa8'};
+const limb=(f,i,j)=>f==='top'?RED:f==='bottom'?MITT:j<8?RED:j<9?FUR:MITT,leg=(f,i,j)=>f==='bottom'?COAL:f==='top'||j<7?RED:j<8?FUR:COAL;
+const torso=joint(0,12,block(8,12,4,(f,i,j)=>j===11?FUR:j===6||j===7?(f==='front'&&(i===3||i===4)?GOLD:COAL):f==='front'&&(i===3||i===4)?FUR:RED,0,6,0));
+const head=joint(0,24,block(8,8,8,(f,i,j)=>f==='front'?INK[FACE[j][i]]:f==='top'||f==='bottom'?FUR:f==='back'||j>4||(f==='right'?i>3:i<4)?FUR:SKIN,0,4,0),
+  block(8.2,4,1.2,FUR,0,.8,4.3),block(4,3,1,FUR,0,-1.6,4.1),block(2,1,1.4,'#c98468',0,3.6,4.6),block(2,1,.5,'#7c2f28',0,1.6,4.8),
+  block(9,2,9,FUR,0,7.2,0),block(8.4,2.4,8.4,RED,0,9.2,0),block(6,2,6,RED,-.6,11.2,0),block(4,1.6,4,RED,-1.8,12.8,0),block(2.4,2.4,2.4,FUR,-4.4,12.6,0));
+const arms=[-6,6].map(x=>joint(x,22,block(3.9,12,3.9,limb,0,-4,0))),legs=[-2,2].map(x=>joint(x,12,block(3.95,12,3.95,leg,0,-6,0)));
+let standZ=-120,standKey='',grip=1,envZ=0,yaw=0,nod=0,headYaw=0;
+function stand(r){                                   // the depth at which the snow meets his feet
+  const key=[W,H,Math.round(r.bottom),Math.round(r.left)].join();if(key===standKey)return;standKey=key;standZ=-60;
+  for(let z=-430;z<-60;z+=5){const x=(r.left+r.width/2-W/2)*(D-z)/D;if(H/2-groundY(x,z)*D/(D-z)>=r.bottom){standZ=z;break}}}
+
+// --- Falling snow: small sharp flakes far away, big blurred ones close to the camera ---
+const FLAKES=small?320:560,snowAt=new Float32Array(FLAKES*3),look3=new Float32Array(FLAKES*3),flakes=Array.from({length:FLAKES},(_,i)=>{const near=Math.random()<.055,z=near?rnd(.86,1):Math.random()*.8;look3.set(near?[rnd(26,54),0,rnd(.1,.24)]:[rnd(3,8.5),rnd(.35,.8),rnd(.45,.95)],i*3);return{x:Math.random(),y:Math.random(),z,v:(near?.12:.035)+Math.random()*.05,p:Math.random()*7}});
+const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowAt,3));snowGeo.setAttribute('look',new THREE.BufferAttribute(look3,3));
+const uS={value:1},snow=new THREE.Points(snowGeo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uS},vertexShader:'attribute vec3 look;varying vec2 v;uniform float uS;void main(){v=look.yz;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=look.x*uS/-p.z;}',
+  fragmentShader:'varying vec2 v;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,v.x*.7,d)*v.y;if(a<.01)discard;gl_FragColor=vec4(vec3(.86,.92,1.)*.8,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));snow.frustumCulled=false;scene.add(snow);
+const BILLS=110,bills=new THREE.InstancedMesh(new THREE.PlaneGeometry(62,31,10,2),bendy(4.5,.085,7,.0016),BILLS),fly=[],dummy=new THREE.Object3D();bills.frustumCulled=false;bills.visible=false;bills.castShadow=true;scene.add(bills);
+
+// --- Camera film look: background blur by depth, glow on the bulbs, vignette, fine grain ---
+const target=(o={})=>new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false,...o}),shot=target({depthBuffer:true,samples:4});shot.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);
+const half=[target(),target()],lamp=[target(),target()],wide=[target(),target()];
+const pass=(frag,u)=>new FullScreenQuad(new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:Object.fromEntries(Object.entries(u).map(([k,v])=>[k,{value:v}])),vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 v;\n'+frag}));
+const COC='uniform sampler2D tZ;uniform vec3 uZ;float coc(vec2 p){float d=texture2D(tZ,p).x;float z=uZ.x*uZ.y/(uZ.y-d*(uZ.y-uZ.x));return smoothstep(uZ.z+215.,uZ.z+950.,z);}\n';
+const zed=new THREE.Vector3(10,6000,1),pick=pass(COC+'uniform sampler2D tC;void main(){float c=coc(v);gl_FragColor=vec4(min(texture2D(tC,v).rgb,vec3(6.))*c,c);}',{tC:shot.texture,tZ:shot.depthTexture,uZ:zed});
+const bright=pass('uniform sampler2D tC;uniform vec2 p;void main(){vec3 s=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*p;vec3 c=texture2D(tC,v+o).rgb;s+=min(max(c-2.4,0.),vec3(9.));}gl_FragColor=vec4(s*.25,1.);}',{tC:shot.texture,p:new THREE.Vector2()});
+const blur=pass('uniform sampler2D t;uniform vec2 d;void main(){vec4 s=texture2D(t,v)*.1964;s+=(texture2D(t,v+d*1.41)+texture2D(t,v-d*1.41))*.2969;s+=(texture2D(t,v+d*3.29)+texture2D(t,v-d*3.29))*.0945;s+=(texture2D(t,v+d*5.2)+texture2D(t,v-d*5.2))*.0104;gl_FragColor=s;}',{t:null,d:new THREE.Vector2()});
+const final=pass(COC+`uniform sampler2D tC,tF,tL,tW;uniform float uT;void main(){vec3 c=texture2D(tC,v).rgb;vec4 f=texture2D(tF,v);c=mix(c,f.rgb/max(f.a,.001),coc(v)*step(.002,f.a)*.9);
+  c+=texture2D(tL,v).rgb*.55+texture2D(tW,v).rgb*.75;vec2 q=v-.5;c*=1.-dot(q,q)*.75;gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  float n=fract(sin(dot(gl_FragCoord.xy+fract(uT)*61.,vec2(12.9898,78.233)))*43758.5453);gl_FragColor.rgb+=(n-.5)*.028;}`,{tC:shot.texture,tZ:shot.depthTexture,uZ:zed,tF:half[0].texture,tL:lamp[0].texture,tW:wide[0].texture,uT:0});
+function smear(a,b,r){const u=blur.material.uniforms;for(const [from,to,x,y] of [[a,b,r,0],[b,a,0,r]]){u.t.value=from.texture;u.d.value.set(x/a.width,y/a.height);renderer.setRenderTarget(to);blur.render(renderer)}}
+function shoot(){
+  if(!film){renderer.setRenderTarget(null);renderer.render(scene,camera);return renderer.info.render.triangles}
+  renderer.setRenderTarget(shot);renderer.render(scene,camera);const tris=renderer.info.render.triangles;zed.set(camera.near,camera.far,D);
+  renderer.setRenderTarget(half[0]);pick.render(renderer);smear(half[0],half[1],1);smear(half[0],half[1],1.7);
+  renderer.setRenderTarget(lamp[0]);bright.render(renderer);smear(lamp[0],lamp[1],1);
+  blur.material.uniforms.t.value=lamp[0].texture;blur.material.uniforms.d.value.set(0,0);renderer.setRenderTarget(wide[0]);blur.render(renderer);smear(wide[0],wide[1],1.2);smear(wide[0],wide[1],2);
+  final.material.uniforms.uT.value=uT.value;renderer.setRenderTarget(null);final.render(renderer);return tris}
+function sizes(){renderer.setPixelRatio(ratio);renderer.setSize(W,H,false);const w=Math.floor(W*ratio),h=Math.floor(H*ratio),s=(a,k)=>a.forEach(t=>t.setSize(Math.max(2,w/k|0),Math.max(2,h/k|0)));shot.setSize(w,h);s(half,2);s(lamp,4);s(wide,8);bright.material.uniforms.p.value.set(1/w,1/h);uS.value=h/2/Math.tan(35*Math.PI/360)}
+
+function layout(){W=innerWidth;H=innerHeight;D=H/2/Math.tan(35*Math.PI/360);camera.aspect=W/H;camera.near=D*.2;camera.far=D+3000;camera.position.z=D;camera.updateProjectionMatrix();sizes();
+  top=at3(0,H*.665,-450).y;drop=top+H/2*(D+60)/D+30;
+  const p=ground.geometry.attributes.position,uv=ground.geometry.attributes.uv,gw=W*(D+700)/D*1.25;for(let i=0;i<p.count;i++){const x=(i%151/150-.5)*gw,z=-700+(i/151|0)/80*660;p.setXYZ(i,x,groundY(x,z),z);uv.setXY(i,x/150,z/95)}p.needsUpdate=uv.needsUpdate=true;ground.geometry.computeVertexNormals();ground.geometry.computeBoundingSphere();
+  const size=Math.min(H*.52,W*.66)/330;
+  trees.forEach((t,i)=>{const z=-225-i*55,x=at3(i?Math.min(W*.89,W/2+520):Math.max(W*.1,W/2-540),0,z).x;t.scale.setScalar(size*(i?.9:1.08));t.position.set(x,groundY(x,z)-6,z);t.rotation.y=i*2.1});
+  sun.position.set(-W*.45-200,H*.75+150,D*.95);sun.target.position.set(0,-H*.1,-250);sun.target.updateMatrixWorld();const c=sun.shadow.camera,e=Math.max(W,H)*.78+120;Object.assign(c,{left:-e,right:e,top:H*.85+80,bottom:-H*.85-80,near:50,far:D*2+1500});c.updateProjectionMatrix();rim.position.set(W*.5+300,H*.6,-900);
+  const k=Math.max(.5,Math.min(1.1,W/1100));for(const b of baubles){const u=b.userData,q=at3(u.x*W,u.y*H,-90);b.scale.setScalar(u.s*k);b.position.set(q.x,at3(0,-10,-90).y,-90);const len=(b.position.y-q.y)/(u.s*k);b.children[0].position.y=-len;b.children[1].position.y=-len+50;u.line.scale.y=len-54;u.line.position.y=-(len-54)/2}
+  string.traverse(o=>{if(o.isMesh&&o.geometry!==ball)o.geometry.dispose()});string.clear();
+  const n=Math.max(2,Math.round(W/300)),pts=[];for(let i=0;i<=n*24;i++){const f=i/24%1;pts.push(at3(W*i/(n*24),4+Math.min(56,H*.08)*4*f*(1-f),-40))}
+  const wire=new THREE.CatmullRomCurve3(pts),cable=mat('#0b1512',{roughness:.6});string.add(mesh(new THREE.TubeGeometry(wire,n*40,1.3,6),cable));
+  const count=n*6;for(let i=0;i<count;i++){const q=wire.getPointAt((i+.5)/count),b=mesh(ball,glow[i%8],q.x,q.y-13,q.z);b.scale.set(4.6,7,4.6);string.add(b,mesh(new THREE.CylinderGeometry(2.8,3.4,8,12),cable,q.x,q.y-4,q.z))}}
+addEventListener('resize',layout);layout();
+
+let open=0,openV=0,shake=0,shakeV=0,tx=0,ty=0,mx=0,my=0;
+window.fx={cash(){drawCash(cash.getContext('2d'),1040,520);cashMaps.forEach(m=>m.needsUpdate=true)},   // reprint after the name is known
+  bump(){shakeV+=(Math.random()<.5?-1:1)*5},
+  land(px,py){const o=at3(px,py,0);ray.set(camera.position,o.sub(camera.position).normalize());const hit=ray.intersectObject(ground)[0];if(!hit)return;
+    for(const s of [-1,1]){const p=prints[nextPrint++%prints.length],x=hit.point.x-far.position.x+s*11,z=hit.point.z+s*4,a=groundY(x,z),n=V3(groundY(x-4,z)-groundY(x+4,z),8,groundY(x,z-4)-groundY(x,z+4)).normalize();
+      p.position.set(x,a,z).addScaledVector(n,1.2);p.quaternion.setFromUnitVectors(V3(0,0,1),n);p.rotateZ(rnd(-.3,.3));p.userData.life=1;p.visible=true}},
+  rain(){const o=at3(...Object.values(centre(env)),0);fly.length=0;for(let i=0;i<BILLS;i++)fly.push({p:V3(o.x+rnd(-60,60),o.y+60,-20),v:V3(rnd(-.5,.5)*W*.95,H*rnd(.75,1.5),rnd(-160,260)),r:[rnd(0,6),rnd(0,6),rnd(0,6)],w:[rnd(-3,3),rnd(-3,3),rnd(-2,2)],wait:rnd(.25,.75)});bills.visible=true}};
+window.fx.cash();
+let last=performance.now(),slow=0,seen=0;
+function frame(now){
+  const raw=(now-last)/1000,dt=Math.min(raw,.05);last=now;if(!calm)uT.value+=dt;const t=uT.value,ease=k=>1-Math.exp(-dt*k);
+  // Envelope: sits where the page puts it, leans towards the button, opens on a spring
+  const r=env.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(btn).transform),size=Math.hypot(m.a,m.b),s=btn.offsetWidth*size/400,seen2=mouse.x>-900,dx=seen2?(mouse.x-r.left-r.width/2)/s:0,dy=seen2?(mouse.y-r.top-r.height/2)/s:0,want=stage.classList.contains('open')?1:0;
+  if(calm){open=want;shake=0}else{openV+=((want-open)*70-openV*11)*dt;open+=openV*dt;shakeV+=(-shake*260-shakeV*9)*dt;shake+=shakeV*dt}
+  const lean=want||calm?.25:.7;tx+=(Math.max(-1,Math.min(1,dx/500))*.32*lean-tx)*ease(6);ty+=(Math.max(-1,Math.min(1,dy/500))*.2*lean-ty)*ease(6);
+  // Santa: holds the envelope, or runs on the spot and watches it get away
+  const b=santa.getBoundingClientRect();stand(b);const k=(D-standZ)/D,U=b.height/39*k,hold=spot==='home'?1:0,gone=1-grip,e=calm?0:t;grip+=(hold-grip)*(calm?1:ease(hold&&busy?2.2:9));
+  const cx=r.left+r.width/2,cy=r.top+r.height/2,away=cx-(b.left+b.width/2),hiding=spot==='behind'&&!busy;
+  claus.position.copy(at3(b.left+b.width/2,b.bottom,standZ));claus.position.y+=Math.abs(Math.sin(e*9))*1.1*U*gone;claus.scale.setScalar(U);
+  yaw+=((hiding?0:Math.max(-.6,Math.min(.6,away/W*1.6)))*gone-yaw)*ease(6);claus.rotation.y=yaw;
+  headYaw+=((hiding?Math.sin(e*2.6)*.8:Math.max(-.7,Math.min(.7,away/W*2)))*gone-headYaw)*ease(8);nod+=((hiding?0:Math.max(-.5,Math.min(.45,(cy-b.top-b.height*.3)/H*1.2)))*gone+.12*grip*(1-want)-nod)*ease(8);
+  head.rotation.set(nod+(want?Math.sin(e*7)*.06:0),headYaw,Math.sin(e*1.7)*.03);
+  arms.forEach((a,i)=>{const q=i?1:-1,lift=want?.72:1.12;a.rotation.set(-(lift*grip+(2.3+Math.sin(e*9+i*Math.PI)*.55)*gone),0,q*(.2*grip+.22*gone))});
+  legs.forEach((l,i)=>l.rotation.x=Math.sin(e*9+i*Math.PI)*.75*gone);
+  const toZ=hold?standZ+U*(want?9.5:11.5):spot==='behind'?standZ-U*7:standZ+U*16;envZ+=(toZ-envZ)*(calm?1:ease(hold||spot==='behind'?9:14));
+  const near=(D-envZ)/D;envelope.position.copy(at3(cx,cy+(hold?0:Math.sin(e*3)*3),envZ));envelope.scale.setScalar(s*near);envelope.rotation.set(ty,tx,shake*.12-Math.atan2(m.b,m.a));
+  const o=Math.max(0,Math.min(1.08,open));hinge.rotation.x=-o*Math.PI*.95;hinge.position.z=16-31*Math.min(1,o);
+  notes.forEach((n,i)=>{const q=Math.max(0,(o-.25)/.75);n.position.set(0,Y(135)+152*q,n.userData.z);n.rotation.z=n.userData.r*q});
+  grin.visible=want===1;smile.visible=!grin.visible;
+  pupils.forEach(e=>{const ex=dx-e.userData.x,ey=-dy-Y(182),d=Math.hypot(ex,ey)||1,m=Math.min(8.5,d/8);e.position.x+=(e.userData.x+ex/d*m-e.position.x)*ease(14);e.position.y+=(Y(182)+ey/d*m-e.position.y)*ease(14);e.rotation.set(-(e.position.y-Y(182))*.05,(e.position.x-e.userData.x)*.05,0)});
+  // Depth: far things shift less than near things; the camera drifts as if held by hand
+  if(!calm&&mouse.x>-900){mx+=((mouse.x/W-.5)*2-mx)*ease(3);my+=((mouse.y/H-.5)*2-my)*ease(3)}
+  if(!calm){camera.position.set(Math.sin(t*.43)*5+Math.sin(t*1.13+1)*2,Math.sin(t*.57+2)*4+Math.sin(t*1.37)*1.5,D);camera.lookAt(0,0,0)}
+  far.position.set(-mx*10,my*4,0);hang.position.set(-mx*26,my*8,0);string.position.x=-mx*4;
+  for(const b of baubles){b.rotation.z=Math.sin(t*.8+b.userData.i*1.7)*.035;b.children[0].rotation.y=t*.2}
+  trees.forEach(g=>g.userData.star.rotation.y=Math.sin(t*1.2)*.5);
+  glow.forEach((m,i)=>{const q=.5+.5*Math.sin(t*1.7+i*2.4);m.emissiveIntensity=2.2+q*q*6});
+  for(const q of prints)if(q.visible){q.userData.life-=dt/16;q.material.opacity=Math.min(1,q.userData.life*2)*.62;q.visible=q.userData.life>0}
+  flakes.forEach((f,i)=>{if(!calm)f.y=(f.y+f.v*dt)%1;const z=-420+f.z*(D*.62+420),v=at3((f.x*1.3-.15)*W+Math.sin(t*.7+f.p)*24,(f.y*1.16-.08)*H,z);snowAt[i*3]=v.x-mx*(20+f.z*40);snowAt[i*3+1]=v.y;snowAt[i*3+2]=z});snowGeo.attributes.position.needsUpdate=true;
+  if(bills.visible){let alive=0;fly.forEach((b,i)=>{if((b.wait-=dt)<0){b.v.y=Math.max(b.v.y-H*1.15*dt,-H*.38);b.v.x*=1-dt*.7;b.v.z*=1-dt*.9;b.p.addScaledVector(b.v,dt);b.p.x+=Math.sin(now/300+i)*30*dt;for(let j=0;j<3;j++)b.r[j]+=b.w[j]*dt}
+      const on=b.wait<0&&b.p.y>-H;if(on||b.wait>=0)alive++;dummy.position.copy(b.p);dummy.rotation.set(...b.r);dummy.scale.setScalar(on?Math.max(.55,s):0);dummy.updateMatrix();bills.setMatrixAt(i,dummy.matrix)});bills.instanceMatrix.needsUpdate=true;bills.visible=alive>0}
+  const tris=shoot();
+  // Slow computer: first draw fewer pixels, then drop the film look
+  if(raw<.5){slow+=raw;if(++seen===45){if(slow/45>.0235){if(ratio>1)ratio=Math.max(1,ratio*.8);else if(film&&slow/45>.03)film=false;else if(ratio>.7&&slow/45>.03)ratio=Math.max(.7,ratio*.8);sizes()}slow=seen=0}}
+  window.fx.info={ratio,film,ms:raw*1000,tris}}
+frame(performance.now());slow=seen=0;renderer.setAnimationLoop(frame);document.body.classList.add('three');
+$('gl').addEventListener('webglcontextlost',()=>{renderer.setAnimationLoop(null);document.body.classList.remove('three');window.fx=null});
+</script>
+</body>
+</html>
