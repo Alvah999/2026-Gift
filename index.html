@@ -23,6 +23,7 @@ const AMOUNTS = [
   {names: ['Erkhembayar', 'Эрхэмбаяр'], amount: '50,000₮'}
 ];
 const MAIL_TO = 'aaminkhuslen@gmail.com';   // account numbers are emailed here, by the guest
+const SEND_URL = 'https://script.google.com/macros/s/AKfycbwSBrMZVYKGCROiv21qQ9YDUsvYbaM1LMASTTgwonv4WsLnK77tivg1q_o-ggLB56Cl/exec';   // the Google script that emails the number; if empty, the guest's own email opens instead
 const TRIES = 20;        // hovers and clicks, added together, before the envelope is caught
 </script>
 <style>
@@ -73,6 +74,7 @@ h1{margin:0;font-weight:800;font-size:clamp(30px,5.4vw,54px);line-height:1.08;le
 #bankName{margin:0;font-size:18px;overflow-wrap:anywhere}
 #bankAmount{display:block;margin:4px 0 16px;font-weight:800;font-size:clamp(42px,13vw,56px);line-height:1.1;color:var(--pine)}
 #bank label{font-size:18px}#bank input{margin-top:10px}
+.card button:disabled{opacity:.7;cursor:default}.card [hidden]{display:none}
 .card button.plain{background:none;height:40px;margin-top:4px;font-size:16px}
 .card :focus-visible{outline:4px solid #2b62d9;outline-offset:2px}
 /* Little legs, seen only while it runs */
@@ -112,7 +114,7 @@ h1{margin:0;font-weight:800;font-size:clamp(30px,5.4vw,54px);line-height:1.08;le
   <strong id="bankAmount"></strong>
   <label id="bankLabel" for="account">What's your account number?</label>
   <input id="account" required maxlength="34" pattern="[A-Za-z0-9 ]{6,34}" title="Letters and digits only" autocomplete="off" placeholder="Account number">
-  <button>Send by email</button>
+  <button id="send">Send</button>
   <button type="button" class="plain" id="other"></button>
   <button type="button" class="plain" id="copy">Copy the text</button>
   <p id="bankNote" aria-live="polite"></p>
@@ -225,8 +227,8 @@ function meet(name){                                 // the name decides what th
   GIFT.to=name.trim();START[0]=`${GIFT.to}, this is for you!`;printAmount();fitWords();reset()}
 // After the envelope opens: the guest emails or copies the account number. This page never stores it.
 let bankTimer=0;
-function askAccount(){clearTimeout(bankTimer);if(state!=='open'||!won||$('bank').open)return;$('bankName').textContent=`${GIFT.to}, your gift is`;$('bankAmount').textContent=won;$('account').value='';
-  $('bankNote').textContent='Account number only. Never share a PIN, password or card details. This page does not save it: an email opens and you press Send.';$('bank').showModal()}
+function askAccount(){clearTimeout(bankTimer);if(state!=='open'||!won||$('bank').open)return;$('bankName').textContent=`${GIFT.to}, your gift is`;$('bankAmount').textContent=won;$('account').value='';$('account').readOnly=$('send').disabled=$('other').hidden=$('copy').hidden=false;$('send').textContent=SEND_URL?'Send':'Send by email';
+  $('bankNote').textContent='Account number only. Never share a PIN, password or card details. '+(SEND_URL?`Pressing Send emails it to ${MAIL_TO}.`:'This page does not save it: an email opens and you press Send.');$('bank').showModal()}
 $('later').onclick=()=>$('bank').close();
 const accountText=()=>`${GIFT.to}, ${won}, account number: ${$('account').value.trim()}`;
 const mailParts=()=>[encodeURIComponent('Gift account number: '+GIFT.to),encodeURIComponent(accountText())];
@@ -236,7 +238,12 @@ const phone=matchMedia('(pointer:coarse)').matches;   // phones have a mail app;
 function sendMail(gmail){if(!$('bankForm').reportValidity())return;
   if(gmail){const w=open(gmailLink(),'_blank');if(w)w.opener=null;else location.href=gmailLink()}else location.href=appLink();
   $('bankNote').textContent=`Not finished yet: press Send in ${gmail?'Gmail':'your email app'}. Nothing opened? Try the other buttons, or write to ${MAIL_TO}.`}
-$('bankForm').onsubmit=e=>{e.preventDefault();sendMail(!phone)};
+async function sendNow(){                            // the script answers {status:'ok'} only after the email has gone
+  const b=$('send');b.disabled=true;b.textContent='Sending...';let ok=false;
+  try{const r=await fetch(SEND_URL,{method:'POST',body:new URLSearchParams({name:GIFT.to,amount:won,account:$('account').value.trim()}),signal:AbortSignal.timeout(25000)});ok=(await r.json()).status==='ok'}catch{}
+  b.textContent=ok?'Sent!':'Try again';b.disabled=ok;$('account').readOnly=ok;$('other').hidden=$('copy').hidden=ok;
+  $('bankNote').textContent=ok?'Your account number is on its way. You can close this now.':'It may not have been sent. Try again, or use one of the other buttons.'}
+$('bankForm').onsubmit=e=>{e.preventDefault();if(SEND_URL)sendNow();else sendMail(!phone)};
 $('other').textContent=phone?'Open Gmail instead':'Use my email app instead';$('other').onclick=()=>sendMail(phone);
 $('copy').onclick=async()=>{if(!$('bankForm').reportValidity())return;const text=accountText();
   try{await navigator.clipboard.writeText(text);$('bankNote').textContent=`Copied! Now paste it in a message to ${MAIL_TO}, or to the person who sent you this gift.`}
